@@ -1,0 +1,792 @@
+l<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mini App ثلاثي الأبعاد</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.11.4/gsap.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            color: #fff;
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+            padding: 20px;
+        }
+
+        /* تأثيرات الخلفية الديناميكية */
+        .background-effects {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            overflow: hidden;
+        }
+
+        .particle {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            animation: float 15s infinite linear;
+        }
+
+        @keyframes float {
+            0% {
+                transform: translateY(0) translateX(0);
+            }
+            25% {
+                transform: translateY(-20px) translateX(10px);
+            }
+            50% {
+                transform: translateY(0) translateX(20px);
+            }
+            75% {
+                transform: translateY(20px) translateX(10px);
+            }
+            100% {
+                transform: translateY(0) translateX(0);
+            }
+        }
+
+        /* شريط الرأس */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+            background: rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            margin-bottom: 20px;
+        }
+
+        .balance-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .balance-label {
+            font-size: 16px;
+            color: #a0a0c0;
+        }
+
+        .balance-value {
+            font-size: 22px;
+            font-weight: bold;
+            background: linear-gradient(90deg, #ffd700, #ffed4e);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 10px rgba(255, 215, 0, 0.3);
+            transition: all 0.3s ease;
+        }
+
+        .balance-update {
+            animation: balancePulse 0.5s ease;
+        }
+
+        @keyframes balancePulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+
+        .language-switch {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 8px 15px;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 14px;
+        }
+
+        .language-switch:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        /* المحتوى الرئيسي */
+        .main-content {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+
+        /* لوحة القيادة */
+        .leaderboard-container {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            padding: 20px;
+            width: 100%;
+            max-width: 400px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            transition: all 0.3s ease;
+            text-align: center;
+        }
+
+        .leaderboard-container:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4);
+        }
+
+        .leaderboard-title {
+            font-size: 18px;
+            margin-bottom: 10px;
+            color: #e0e0ff;
+        }
+
+        .leaderboard-value {
+            font-size: 32px;
+            font-weight: bold;
+            background: linear-gradient(90deg, #4cc9f0, #4361ee);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 10px rgba(76, 201, 240, 0.3);
+        }
+
+        /* حاوية العجلة */
+        .wheel-container {
+            position: relative;
+            width: 100%;
+            max-width: 500px;
+            height: 300px;
+            margin: 10px 0;
+        }
+
+        #wheel-canvas {
+            width: 100%;
+            height: 100%;
+            border-radius: 10px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5);
+        }
+
+        .spin-button {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: linear-gradient(135deg, #f72585, #b5179e);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 30px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(247, 37, 133, 0.4);
+            transition: all 0.3s ease;
+            z-index: 10;
+        }
+
+        .spin-button:hover {
+            transform: translateX(-50%) translateY(-3px);
+            box-shadow: 0 8px 20px rgba(247, 37, 133, 0.6);
+        }
+
+        .spin-button:active {
+            transform: translateX(-50%) translateY(1px);
+            box-shadow: 0 3px 10px rgba(247, 37, 133, 0.4);
+        }
+
+        /* شبكة الأزرار */
+        .buttons-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            width: 100%;
+            max-width: 500px;
+            margin-top: 10px;
+        }
+
+        .app-button {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 15px;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            backdrop-filter: blur(10px);
+            position: relative;
+            overflow: hidden;
+            height: 80px;
+        }
+
+        .app-button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0));
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .app-button:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.3);
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        .app-button:hover::before {
+            opacity: 1;
+        }
+
+        .app-button:active {
+            transform: translateY(0);
+        }
+
+        .button-text {
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        /* تأثيرات خاصة للأزرار */
+        .wallet-connect {
+            background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(14, 165, 233, 0.2));
+            border: 1px solid rgba(56, 189, 248, 0.3);
+        }
+
+        .wallet-connect:hover {
+            box-shadow: 0 10px 20px rgba(56, 189, 248, 0.3);
+        }
+
+        .referral {
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.2), rgba(124, 58, 237, 0.2));
+            border: 1px solid rgba(139, 92, 246, 0.3);
+        }
+
+        .referral:hover {
+            box-shadow: 0 10px 20px rgba(139, 92, 246, 0.3);
+        }
+
+        .wheel-game {
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(217, 119, 6, 0.2));
+            border: 1px solid rgba(245, 158, 11, 0.3);
+        }
+
+        .wheel-game:hover {
+            box-shadow: 0 10px 20px rgba(245, 158, 11, 0.3);
+        }
+
+        .watch-ads {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(5, 150, 105, 0.2));
+            border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+
+        .watch-ads:hover {
+            box-shadow: 0 10px 20px rgba(16, 185, 129, 0.3);
+        }
+
+        /* تأثيرات التوهج */
+        .glow-effect {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            filter: blur(20px);
+            opacity: 0;
+            transition: opacity 0.5s ease;
+            z-index: -1;
+        }
+
+        .wallet-connect .glow-effect {
+            background: rgba(56, 189, 248, 0.5);
+        }
+
+        .referral .glow-effect {
+            background: rgba(139, 92, 246, 0.5);
+        }
+
+        .wheel-game .glow-effect {
+            background: rgba(245, 158, 11, 0.5);
+        }
+
+        .watch-ads .glow-effect {
+            background: rgba(16, 185, 129, 0.5);
+        }
+
+        .app-button:hover .glow-effect {
+            opacity: 0.7;
+        }
+
+        /* مؤشر التحميل */
+        .loading-indicator {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 60px;
+            height: 60px;
+            border: 5px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: #4cc9f0;
+            animation: spin 1s linear infinite;
+            z-index: 1000;
+        }
+
+        @keyframes spin {
+            0% { transform: translate(-50%, -50%) rotate(0deg); }
+            100% { transform: translate(-50%, -50%) rotate(360deg); }
+        }
+
+        /* التجاوب مع الشاشات المختلفة */
+        @media (max-width: 768px) {
+            .header {
+                padding: 10px 15px;
+            }
+            
+            .balance-value {
+                font-size: 18px;
+            }
+            
+            .leaderboard-value {
+                font-size: 28px;
+            }
+            
+            .wheel-container {
+                height: 250px;
+            }
+            
+            .buttons-grid {
+                grid-template-columns: 1fr;
+                max-width: 300px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            body {
+                padding: 10px;
+            }
+            
+            .main-content {
+                padding: 10px;
+            }
+            
+            .wheel-container {
+                height: 200px;
+            }
+            
+            .spin-button {
+                padding: 10px 25px;
+                font-size: 16px;
+            }
+            
+            .app-button {
+                height: 70px;
+            }
+        }
+
+        /* النص الإضافي من الصورة */
+        .additional-text {
+            text-align: center;
+            color: #a0a0c0;
+            font-size: 14px;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <!-- تأثيرات الخلفية الديناميكية -->
+    <div class="background-effects" id="background-effects"></div>
+    
+    <!-- شريط الرأس -->
+    <div class="header">
+        <div class="balance-container">
+            <span class="balance-label">RF Balance</span>
+            <span class="balance-value" id="balance-value">RF 1234.56</span>
+        </div>
+        <button class="language-switch" id="language-switch">Language Switch</button>
+    </div>
+    
+    <!-- المحتوى الرئيسي -->
+    <div class="main-content">
+        <!-- لوحة القيادة -->
+        <div class="leaderboard-container">
+            <div class="leaderboard-title">Liny Dihr Board</div>
+            <div class="leaderboard-value">1,421.76</div>
+            <div class="additional-text">132 11566</div>
+        </div>
+        
+        <!-- حاوية العجلة -->
+        <div class="wheel-container">
+            <canvas id="wheel-canvas"></canvas>
+            <button class="spin-button" id="spin-button">Spin</button>
+        </div>
+        
+        <!-- شبكة الأزرار -->
+        <div class="buttons-grid">
+            <button class="app-button wallet-connect" id="wallet-connect">
+                <div class="glow-effect"></div>
+                <div class="button-text">Wallet Connect</div>
+            </button>
+            
+            <button class="app-button referral" id="referral">
+                <div class="glow-effect"></div>
+                <div class="button-text">Referral</div>
+            </button>
+            
+            <button class="app-button wheel-game" id="wheel-game">
+                <div class="glow-effect"></div>
+                <div class="button-text">Wheel Game Page</div>
+            </button>
+            
+            <button class="app-button watch-ads" id="watch-ads">
+                <div class="glow-effect"></div>
+                <div class="button-text">Watch Ads</div>
+            </button>
+            
+            <button class="app-button watch-ads" id="watch-ads-2">
+                <div class="glow-effect"></div>
+                <div class="button-text">Watch Ads</div>
+            </button>
+        </div>
+    </div>
+    
+    <!-- مؤشر التحميل -->
+    <div class="loading-indicator" id="loading-indicator"></div>
+    
+    <script>
+        // تهيئة تأثيرات الخلفية
+        function initBackgroundEffects() {
+            const container = document.getElementById('background-effects');
+            const particleCount = 20;
+            
+            for (let i = 0; i < particleCount; i++) {
+                const particle = document.createElement('div');
+                particle.classList.add('particle');
+                
+                // حجم عشوائي
+                const size = Math.random() * 40 + 10;
+                particle.style.width = `${size}px`;
+                particle.style.height = `${size}px`;
+                
+                // موضع عشوائي
+                particle.style.left = `${Math.random() * 100}%`;
+                particle.style.top = `${Math.random() * 100}%`;
+                
+                // تأخير عشوائي للحركة
+                particle.style.animationDelay = `${Math.random() * 15}s`;
+                
+                container.appendChild(particle);
+            }
+        }
+
+        // تهيئة العجلة ثلاثية الأبعاد
+        function initWheel() {
+            const canvas = document.getElementById('wheel-canvas');
+            const scene = new THREE.Scene();
+            const camera = new THREE.PerspectiveCamera(60, canvas.clientWidth / canvas.clientHeight, 0.1, 1000);
+            const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+            
+            renderer.setSize(canvas.clientWidth, canvas.clientHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            
+            // إضاءة المشهد
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambientLight);
+            
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(5, 10, 7);
+            directionalLight.castShadow = true;
+            directionalLight.shadow.mapSize.width = 1024;
+            directionalLight.shadow.mapSize.height = 1024;
+            scene.add(directionalLight);
+            
+            // إضاءة مركزية للعجلة
+            const wheelLight = new THREE.PointLight(0x4cc9f0, 1, 20);
+            wheelLight.position.set(0, 0, 5);
+            scene.add(wheelLight);
+            
+            // إنشاء العجلة
+            const wheelGroup = new THREE.Group();
+            scene.add(wheelGroup);
+            
+            // قاعدة العجلة
+            const wheelGeometry = new THREE.CylinderGeometry(3, 3, 0.5, 12);
+            const wheelMaterial = new THREE.MeshPhongMaterial({ 
+                color: 0x2a2a4a,
+                shininess: 100,
+                specular: 0x4444ff
+            });
+            const wheel = new THREE.Mesh(wheelGeometry, wheelMaterial);
+            wheel.castShadow = true;
+            wheel.receiveShadow = true;
+            wheelGroup.add(wheel);
+            
+            // أجزاء العجلة
+            const segmentColors = [
+                0xf72585, 0xb5179e, 0x7209b7, 0x560bad,
+                0x480ca8, 0x3a0ca3, 0x3f37c9, 0x4361ee,
+                0x4895ef, 0x4cc9f0, 0x4ea8de, 0x5e60ce
+            ];
+            
+            const segmentGeometry = new THREE.CylinderGeometry(3, 3, 0.2, 12, 1, false, 0, Math.PI / 6);
+            
+            for (let i = 0; i < 12; i++) {
+                const segmentMaterial = new THREE.MeshPhongMaterial({ 
+                    color: segmentColors[i],
+                    shininess: 80
+                });
+                
+                const segment = new THREE.Mesh(segmentGeometry, segmentMaterial);
+                segment.rotation.y = i * Math.PI / 6;
+                segment.position.y = 0.15;
+                segment.castShadow = true;
+                wheelGroup.add(segment);
+            }
+            
+            // محور العجلة
+            const axleGeometry = new THREE.CylinderGeometry(0.3, 0.3, 0.8, 16);
+            const axleMaterial = new THREE.MeshPhongMaterial({ color: 0xcccccc, shininess: 100 });
+            const axle = new THREE.Mesh(axleGeometry, axleMaterial);
+            axle.position.y = 0;
+            axle.castShadow = true;
+            wheelGroup.add(axle);
+            
+            // إطار العجلة
+            const rimGeometry = new THREE.TorusGeometry(3.1, 0.1, 16, 100);
+            const rimMaterial = new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 100 });
+            const rim = new THREE.Mesh(rimGeometry, rimMaterial);
+            rim.rotation.x = Math.PI / 2;
+            rim.position.y = 0.25;
+            rim.castShadow = true;
+            wheelGroup.add(rim);
+            
+            // موضع الكاميرا
+            camera.position.z = 8;
+            camera.position.y = 3;
+            
+            // متغيرات التحكم بالعجلة
+            let isSpinning = false;
+            let spinSpeed = 0;
+            let targetRotation = 0;
+            let currentRotation = 0;
+            
+            // وظيفة تدوير العجلة
+            function spinWheel() {
+                if (isSpinning) return;
+                
+                isSpinning = true;
+                spinSpeed = 0.1;
+                targetRotation = currentRotation + Math.PI * 10 + Math.random() * Math.PI * 2;
+                
+                // عرض مؤشر التحميل
+                document.getElementById('loading-indicator').style.display = 'block';
+                
+                // إخفاء مؤشر التحميل بعد انتهاء الدوران
+                setTimeout(() => {
+                    document.getElementById('loading-indicator').style.display = 'none';
+                }, 3000);
+            }
+            
+            // ربط زر التدوير
+            document.getElementById('spin-button').addEventListener('click', spinWheel);
+            
+            // وظيفة تحريك العجلة
+            function animateWheel() {
+                requestAnimationFrame(animateWheel);
+                
+                if (isSpinning) {
+                    spinSpeed *= 0.98; // تباطؤ تدريجي
+                    currentRotation += spinSpeed;
+                    wheelGroup.rotation.y = currentRotation;
+                    
+                    if (spinSpeed < 0.001) {
+                        isSpinning = false;
+                        
+                        // تحديث الرصيد بعد انتهاء الدوران
+                        updateBalance();
+                    }
+                } else {
+                    // حركة طفيفة للعجلة عندما تكون ساكنة
+                    wheelGroup.rotation.y = currentRotation + Math.sin(Date.now() * 0.001) * 0.02;
+                }
+                
+                // حركة خفيفة للكاميرا
+                camera.position.x = Math.sin(Date.now() * 0.0005) * 1;
+                camera.lookAt(0, 0, 0);
+                
+                renderer.render(scene, camera);
+            }
+            
+            animateWheel();
+            
+            // تكييف حجم العجلة مع تغيير حجم النافذة
+            window.addEventListener('resize', () => {
+                camera.aspect = canvas.clientWidth / canvas.clientHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(ccanvas.clientWidth, canvas.clientHeight);
+            });
+            
+            return { spinWheel };
+        }
+
+        // تحديث الرصيد
+        function updateBalance() {
+            const balanceElement = document.getElementById('balance-value');
+            const currentBalance = parseFloat(balanceElement.textContent.replace('RF ', ''));
+            const randomIncrease = Math.random() * 50 + 10;
+            const newBalance = currentBalance + randomIncrease;
+            
+            // تأثير بصري عند تحديث الرصيد
+            balanceElement.classList.add('balance-update');
+            setTimeout(() => {
+                balanceElement.textContent = `RF ${newBalance.toFixed(2)}`;
+                balanceElement.classList.remove('balance-update');
+            }, 500);
+        }
+
+        // تهيئة الأزرار التفاعلية
+        function initButtons() {
+            // زر ربط المحفظة
+            document.getElementById('wallet-connect').addEventListener('click', () => {
+                // تأثير بصري عند الضغط
+                gsap.to('#wallet-connect', {
+                    scale: 0.95,
+                    duration: 0.1,
+                    yoyo: true,
+                    repeat: 1
+                });
+                
+                // محاكاة اتصال المحفظة
+                setTimeout(() => {
+                    alert('تم ربط المحفظة بنجاح!');
+                }, 500);
+            });
+            
+            // زر الإحالة
+            document.getElementById('referral').addEventListener('click', () => {
+                // تأثير انزلاق
+                gsap.to('#referral', {
+                    y: 10,
+                    duration: 0.2,
+                    yoyo: true,
+                    repeat: 1
+                });
+                
+                // محاكاة فتح صفحة الإحالة
+                setTimeout(() => {
+                    alert('تم فتح صفحة الإحالة');
+                }, 500);
+            });
+            
+            // زر صفحة لعبة العجلة
+            document.getElementById('wheel-game').addEventListener('click', () => {
+                // تأثير بصري
+                gsap.to('#wheel-game', {
+                    rotationY: 360,
+                    duration: 0.5
+                });
+                
+                // تدوير العجلة
+                wheelControls.spinWheel();
+            });
+            
+            // زر مشاهدة الإعلانات
+            document.getElementById('watch-ads').addEventListener('click', () => {
+                // تأثير بصري
+                gsap.to('#watch-ads', {
+                    backgroundColor: 'rgba(16, 185, 129, 0.4)',
+                    duration: 0.3,
+                    yoyo: true,
+                    repeat: 1
+                });
+                
+                // محاكاة مشاهدة إعلان
+                setTimeout(() => {
+                    updateBalance();
+                    alert('شكرًا لمشاهدتك الإعلان! تمت إضافة الرصيد.');
+                }, 1000);
+            });
+            
+            // زر مشاهدة الإعلانات الثاني
+            document.getElementById('watch-ads-2').addEventListener('click', () => {
+                // تأثير بصري
+                gsap.to('#watch-ads-2', {
+                    backgroundColor: 'rgba(16, 185, 129, 0.4)',
+                    duration: 0.3,
+                    yoyo: true,
+                    repeat: 1
+                });
+                
+                // محاكاة مشاهدة إعلان
+                setTimeout(() => {
+                    updateBalance();
+                    alert('شكرًا لمشاهدتك الإعلان! تمت إضافة الرصيد.');
+                }, 1000);
+            });
+            
+            // زر تبديل اللغة
+            document.getElementById('language-switch').addEventListener('click', () => {
+                const button = document.getElementById('language-switch');
+                if (button.textContent === 'Language Switch') {
+                    button.textContent = 'تبديل اللغة';
+                    document.documentElement.dir = 'rtl';
+                    document.documentElement.lang = 'ar';
+                    
+                    // تغيير النصوص إلى العربية
+                    document.querySelector('.balance-label').textContent = 'رصيد RF';
+                    document.querySelector('.leaderboard-title').textContent = 'لوحة القيادة';
+                    document.querySelector('.spin-button').textContent = 'تدوير';
+                    document.querySelector('#wallet-connect .button-text').textContent = 'ربط المحفظة';
+                    document.querySelector('#referral .button-text').textContent = 'الإحالة';
+                    document.querySelector('#wheel-game .button-text').textContent = 'صفحة لعبة العجلة';
+                    document.querySelector('#watch-ads .button-text').textContent = 'مشاهدة الإعلانات';
+                    document.querySelector('#watch-ads-2 .button-text').textContent = 'مشاهدة الإعلانات';
+                } else {
+                    button.textContent = 'Language Switch';
+                    document.documentElement.dir = 'ltr';
+                    document.documentElement.lang = 'en';
+                    
+                    // تغيير النصوص إلى الإنجليزية
+                    document.querySelector('.balance-label').textContent = 'RF Balance';
+                    document.querySelector('.leaderboard-title').textContent = 'Liny Dihr Board';
+                    document.querySelector('.spin-button').textContent = 'Spin';
+                    document.querySelector('#wallet-connect .button-text').textContent = 'Wallet Connect';
+                    document.querySelector('#referral .button-text').textContent = 'Referral';
+                    document.querySelector('#wheel-game .button-text').textContent = 'Wheel Game Page';
+                    document.querySelector('#watch-ads .button-text').textContent = 'Watch Ads';
+                    document.querySelector('#watch-ads-2 .button-text').textContent = 'Watch Ads';
+                }
+            });
+        }
+
+        // تهيئة التطبيق
+        document.addEventListener('DOMContentLoaded', () => {
+            initBackgroundEffects();
+            const wheelControls = initWheel();
+            window.wheelControls = wheelControls; // لجعلها متاحة عالميًا
+            initButtons();
+        });
+    </script>
+</body>
+</html>=
